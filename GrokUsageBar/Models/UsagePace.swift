@@ -25,48 +25,58 @@ struct UsagePace: Equatable {
     var comparisonSentence: String {
         let actual = BillingUsage.formatPercent(actualPercent)
         let expected = BillingUsage.formatPercent(expectedPercent)
-        return "\(actual) used · \(expected) expected"
+        return L("\(actual) used · \(expected) expected")
     }
 
-    /// English, matching the rest of the menu copy. The weekday is the user's
-    /// local day; the word itself stays English so it agrees with the sentence.
-    func projectionSentence(calendar: Calendar = .current) -> String {
+    /// Localized projection. The weekday uses the chosen locale.
+    func projectionSentence(
+        calendar: Calendar = .current,
+        locale: Locale = AppLanguage.currentLocale
+    ) -> String {
         if windowHasEnded {
             if alreadyAtLimit {
-                return "You've already hit 100% this window."
+                return L("You've already hit 100% this window.", locale: locale)
             }
-            return "This window has ended."
+            return L("This window has ended.", locale: locale)
         }
         if alreadyAtLimit {
-            return "You've already hit 100% this window."
+            return L("You've already hit 100% this window.", locale: locale)
         }
         if !hasEnoughData {
-            return "Too early in the window to project pace."
+            return L("Too early in the window to project pace.", locale: locale)
         }
         if actualPercent <= 0 {
-            return "No usage yet this window."
+            return L("No usage yet this window.", locale: locale)
         }
         if hitsBeforeReset, let date = projectedLimitDate {
             if calendar.isDate(date, inSameDayAs: evaluatedAt) {
-                return "At this pace you hit 100% today."
+                return L("At this pace you hit 100% today.", locale: locale)
             }
-            let name = Self.englishWeekday(date, calendar: calendar)
-            return "At this pace you hit 100% on \(name)."
+            let name = Self.weekdayName(date, calendar: calendar, locale: locale)
+            return LFormat("At this pace you hit 100% on %@.", locale: locale, name)
         }
         if let projected = projectedPercentAtReset {
-            return "At this pace you finish near \(BillingUsage.formatPercent(projected))."
+            return L("At this pace you finish near \(BillingUsage.formatPercent(projected)).", locale: locale)
         }
-        return "At this pace you stay under the limit."
+        return L("At this pace you stay under the limit.", locale: locale)
     }
 
     /// Same projection, phrased as a notification body.
-    func notificationBody(calendar: Calendar = .current) -> String {
-        let sentence = projectionSentence(calendar: calendar)
-        guard hitsBeforeReset else { return sentence }
-        if sentence.hasSuffix(".") {
-            return String(sentence.dropLast()) + ", before the reset."
+    func notificationBody(
+        calendar: Calendar = .current,
+        locale: Locale = AppLanguage.currentLocale
+    ) -> String {
+        if windowHasEnded || alreadyAtLimit || !hasEnoughData || actualPercent <= 0 || !hitsBeforeReset {
+            return projectionSentence(calendar: calendar, locale: locale)
         }
-        return sentence + ", before the reset."
+        if let date = projectedLimitDate {
+            if calendar.isDate(date, inSameDayAs: evaluatedAt) {
+                return L("At this pace you hit 100% today, before the reset.", locale: locale)
+            }
+            let name = Self.weekdayName(date, calendar: calendar, locale: locale)
+            return LFormat("At this pace you hit 100% on %@, before the reset.", locale: locale, name)
+        }
+        return projectionSentence(calendar: calendar, locale: locale)
     }
 
     static func evaluate(
@@ -122,13 +132,14 @@ struct UsagePace: Equatable {
         )
     }
 
-    private static let englishWeekdayNames = [
-        "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday",
-    ]
-
-    private static func englishWeekday(_ date: Date, calendar: Calendar) -> String {
-        let index = calendar.component(.weekday, from: date) - 1
-        guard englishWeekdayNames.indices.contains(index) else { return "that day" }
-        return englishWeekdayNames[index]
+    private static func weekdayName(_ date: Date, calendar: Calendar, locale: Locale) -> String {
+        var cal = calendar
+        cal.locale = locale
+        let formatter = DateFormatter()
+        formatter.calendar = cal
+        formatter.locale = locale
+        formatter.dateFormat = "EEEE"
+        let name = formatter.string(from: date)
+        return name.isEmpty ? L("that day", locale: locale) : name
     }
 }

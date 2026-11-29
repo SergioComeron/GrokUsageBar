@@ -48,14 +48,14 @@ enum GrokDeviceLogin {
             let deviceCode = json["device_code"] as? String, !deviceCode.isEmpty,
             let userCode = json["user_code"] as? String, !userCode.isEmpty
         else {
-            throw GrokAuthError.loginFailed("Device-code response missing codes.")
+            throw GrokAuthError.loginFailed(L("Device-code response missing codes."))
         }
 
         let urlString = (json["verification_uri_complete"] as? String)
             ?? (json["verification_uri"] as? String)
             ?? "https://accounts.x.ai/oauth2/device"
         guard let url = URL(string: urlString) else {
-            throw GrokAuthError.loginFailed("Invalid verification URL.")
+            throw GrokAuthError.loginFailed(L("Invalid verification URL."))
         }
 
         let expiresIn = number(json["expires_in"]) ?? 1800
@@ -88,7 +88,7 @@ enum GrokDeviceLogin {
                 continue
             }
         }
-        throw GrokAuthError.loginFailed("Sign-in timed out. Try again.")
+        throw GrokAuthError.loginFailed(L("Sign-in timed out. Try again."))
     }
 
     // MARK: - Token exchange
@@ -110,7 +110,7 @@ enum GrokDeviceLogin {
 
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse else {
-            throw GrokAuthError.loginFailed("No HTTP response.")
+            throw GrokAuthError.loginFailed(L("No HTTP response."))
         }
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         let oauthError = json["error"] as? String
@@ -119,8 +119,8 @@ enum GrokDeviceLogin {
         if oauthError == "slow_down" { throw Exchange.slowDown }
         if oauthError == "expired_token" || oauthError == "access_denied" {
             throw GrokAuthError.loginFailed(oauthError == "access_denied"
-                ? "Sign-in was denied."
-                : "Sign-in code expired. Try again.")
+                ? L("Sign-in was denied.")
+                : L("Sign-in code expired. Try again."))
         }
 
         guard (200...299).contains(http.statusCode) else {
@@ -131,7 +131,7 @@ enum GrokDeviceLogin {
         }
 
         guard let access = json["access_token"] as? String, !access.isEmpty else {
-            throw GrokAuthError.loginFailed("Token response missing access_token.")
+            throw GrokAuthError.loginFailed(L("Token response missing access_token."))
         }
         let refresh = json["refresh_token"] as? String
         let expiresIn = number(json["expires_in"]) ?? 21600
@@ -211,13 +211,13 @@ enum GrokDeviceLogin {
             throw GrokAuthError.loginFailed(error.localizedDescription)
         }
         guard let http = response as? HTTPURLResponse else {
-            throw GrokAuthError.loginFailed("No HTTP response.")
+            throw GrokAuthError.loginFailed(L("No HTTP response."))
         }
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         if !(200...299).contains(http.statusCode), json["error"] == nil {
             let snippet = String(data: data, encoding: .utf8)?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            throw GrokAuthError.loginFailed(snippet.isEmpty ? "HTTP \(http.statusCode)" : snippet)
+            throw GrokAuthError.loginFailed(snippet.isEmpty ? L("HTTP \(http.statusCode)") : snippet)
         }
         return json
     }

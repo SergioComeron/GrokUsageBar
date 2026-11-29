@@ -78,25 +78,25 @@ enum GrokAuthError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .authFileMissing:
-            return "No Grok session. Sign in from the menu."
+            return L("No Grok session. Sign in from the menu.")
         case .authFileUnreadable:
-            return "Could not read ~/.grok/auth.json."
+            return L("Could not read ~/.grok/auth.json.")
         case .noSession:
-            return "auth.json has no usable session."
+            return L("auth.json has no usable session.")
         case .tokenExpired:
-            return "Grok session expired. Sign in again."
+            return L("Grok session expired. Sign in again.")
         case .malformedAuthFile:
-            return "auth.json is not in the expected format."
+            return L("auth.json is not in the expected format.")
         case .refreshUnavailable:
-            return "Session has no refresh token. Sign in again."
+            return L("Session has no refresh token. Sign in again.")
         case .refreshFailed(let message):
-            return "Could not refresh Grok session: \(message)"
+            return L("Could not refresh Grok session: \(message)")
         case .loginFailed(let message):
             return message
         case .loginCancelled:
-            return "Sign-in cancelled."
+            return L("Sign-in cancelled.")
         case .lockBusy:
-            return "Another Grok process is updating the session. Try again in a moment."
+            return L("Another Grok process is updating the session. Try again in a moment.")
         }
     }
 }
@@ -364,7 +364,7 @@ enum GrokAuthStore {
         }
         let issuer = (session.oidcIssuer?.isEmpty == false) ? session.oidcIssuer! : "https://auth.x.ai"
         guard let tokenURL = URL(string: issuer.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/oauth2/token") else {
-            throw GrokAuthError.refreshFailed("Invalid OIDC issuer.")
+            throw GrokAuthError.refreshFailed(L("Invalid OIDC issuer."))
         }
 
         var request = URLRequest(url: tokenURL)
@@ -392,7 +392,7 @@ enum GrokAuthStore {
         }
 
         guard let http = response as? HTTPURLResponse else {
-            throw GrokAuthError.refreshFailed("No HTTP response.")
+            throw GrokAuthError.refreshFailed(L("No HTTP response."))
         }
         guard (200...299).contains(http.statusCode) else {
             let snippet = String(data: data, encoding: .utf8)?
@@ -409,7 +409,7 @@ enum GrokAuthStore {
             let accessToken = json["access_token"] as? String,
             !accessToken.isEmpty
         else {
-            throw GrokAuthError.refreshFailed("Token response missing access_token.")
+            throw GrokAuthError.refreshFailed(L("Token response missing access_token."))
         }
 
         let newRefresh = (json["refresh_token"] as? String).flatMap { $0.isEmpty ? nil : $0 }

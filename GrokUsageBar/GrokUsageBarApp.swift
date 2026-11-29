@@ -10,6 +10,7 @@ import SwiftUI
 @main
 struct GrokUsageBarApp: App {
     @StateObject private var usageStore = UsageStore()
+    @ObservedObject private var languageSettings = LanguageSettings.shared
 
     init() {
         // Pin login to /Applications even if this process is a Debug/Xcode build.
@@ -20,15 +21,24 @@ struct GrokUsageBarApp: App {
         MenuBarExtra {
             MenuBarPanel()
                 .environmentObject(usageStore)
+                .environmentObject(languageSettings)
+                .environment(\.locale, languageSettings.locale)
+                .id(languageSettings.language)
         } label: {
             MenuBarLabel()
                 .environmentObject(usageStore)
+                .environmentObject(languageSettings)
+                .environment(\.locale, languageSettings.locale)
+                .id(languageSettings.language)
         }
         .menuBarExtraStyle(.window)
 
         Settings {
             SettingsView()
                 .environmentObject(usageStore)
+                .environmentObject(languageSettings)
+                .environment(\.locale, languageSettings.locale)
+                .id(languageSettings.language)
         }
     }
 }

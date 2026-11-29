@@ -8,6 +8,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject private var store: UsageStore
+    @EnvironmentObject private var languageSettings: LanguageSettings
     @State private var launchAtLogin = LaunchAtLogin.isEnabled
     @State private var launchAtLoginMessage: String?
     @State private var launchAtLoginDetail = LaunchAtLogin.statusDescription
@@ -20,6 +21,15 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("General") {
+                Picker(selection: $languageSettings.language) {
+                    Text("System").tag(AppLanguage.system)
+                    Text("Español").tag(AppLanguage.spanish)
+                    Text("English").tag(AppLanguage.english)
+                } label: {
+                    // Bilingual on purpose, so the control is findable in either language.
+                    Text("Idioma / Language")
+                }
+
                 Toggle(isOn: $launchAtLogin) {
                     Text("Open at login")
                 }
@@ -50,7 +60,7 @@ struct SettingsView: View {
                 }
             }
 
-            Section("Refresh") {
+            Section("Refresh interval") {
                 Stepper(
                     value: $store.refreshIntervalMinutes,
                     in: 1...120,
@@ -124,7 +134,7 @@ struct SettingsView: View {
 
             Section("Data source") {
                 LabeledContent("Provider") {
-                    Text(store.isMockData ? "Mock" : "Live (cli-chat-proxy)")
+                    Text(store.isMockData ? L("Mock data") : L("Live (cli-chat-proxy)"))
                         .foregroundStyle(store.isMockData ? .orange : .secondary)
                 }
                 Text("GET https://cli-chat-proxy.grok.com/v1/billing with your Grok Build session token. Force mock with GROK_USAGE_MOCK=1.")
@@ -133,10 +143,13 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 440, height: 640)
+        .frame(width: 440, height: 700)
         .padding()
         .onAppear {
             launchAtLogin = LaunchAtLogin.isEnabled
+            launchAtLoginDetail = LaunchAtLogin.statusDescription
+        }
+        .onChange(of: languageSettings.language) { _, _ in
             launchAtLoginDetail = LaunchAtLogin.statusDescription
         }
     }

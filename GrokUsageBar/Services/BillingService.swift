@@ -33,15 +33,15 @@ enum BillingServiceError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .notConfigured:
-            return "Billing endpoint is not configured."
+            return L("Billing endpoint is not configured.")
         case .unauthorized:
-            return "Billing API rejected the session (401). Try `grok login`."
+            return L("Billing API rejected the session (401). Try `grok login`.")
         case .badResponse(let code):
-            return "Billing API returned HTTP \(code)."
+            return L("Billing API returned HTTP \(code).")
         case .decodeFailed:
-            return "Could not parse billing response."
+            return L("Could not parse billing response.")
         case .missingCreditUsagePercent:
-            return "Billing response did not include creditUsagePercent."
+            return L("Billing response did not include creditUsagePercent.")
         case .transport(let message):
             return message
         case .rateLimited(let retryAfter):
@@ -86,23 +86,37 @@ enum RateLimitBackoff {
     }
 
     static func message(until: Date, now: Date = Date()) -> String {
-        formatWait("Rate limited. Retrying", remaining: until.timeIntervalSince(now))
+        formatWait(kind: .user, remaining: until.timeIntervalSince(now))
     }
 
     static func errorDescription(retryAfter: TimeInterval) -> String {
-        formatWait("Billing API rate limited (HTTP 429). Retrying", remaining: clamp(retryAfter))
+        formatWait(kind: .api, remaining: clamp(retryAfter))
     }
 
-    private static func formatWait(_ prefix: String, remaining: TimeInterval) -> String {
+    private enum WaitKind {
+        case user
+        case api
+    }
+
+    private static func formatWait(kind: WaitKind, remaining: TimeInterval) -> String {
         if remaining <= 0 {
-            return "\(prefix)…"
+            switch kind {
+            case .user: return L("Rate limited. Retrying…")
+            case .api: return L("Billing API rate limited (HTTP 429). Retrying…")
+            }
         }
         if remaining < 90 {
             let seconds = max(1, Int(remaining.rounded()))
-            return "\(prefix) in \(seconds)s."
+            switch kind {
+            case .user: return L("Rate limited. Retrying in \(seconds)s.")
+            case .api: return L("Billing API rate limited (HTTP 429). Retrying in \(seconds)s.")
+            }
         }
         let minutes = max(1, Int((remaining / 60).rounded(.up)))
-        return "\(prefix) in \(minutes) min."
+        switch kind {
+        case .user: return L("Rate limited. Retrying in \(minutes) min.")
+        case .api: return L("Billing API rate limited (HTTP 429). Retrying in \(minutes) min.")
+        }
     }
 }
 

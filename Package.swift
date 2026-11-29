@@ -6,6 +6,7 @@ import PackageDescription
 
 let package = Package(
     name: "GrokUsageBarCore",
+    defaultLocalization: "en",
     targets: [
         .target(
             name: "GrokUsageBarCore",
@@ -14,12 +15,14 @@ let package = Package(
                 "Assets.xcassets",
                 "GrokUsageBar.entitlements",
                 "GrokUsageBarApp.swift",
+                "LanguageSettings.swift",
                 "Services/LaunchAtLogin.swift",
                 "Services/UsageNotifier.swift",
                 "Services/UsageStore.swift",
                 "Views",
             ],
             sources: [
+                "AppLanguage.swift",
                 "Models/BillingUsage.swift",
                 "Models/UsagePace.swift",
                 "Services/BillingService.swift",
@@ -29,6 +32,9 @@ let package = Package(
                 "Services/GrokHTTP.swift",
                 "Services/RefreshCoalescer.swift",
                 "Services/UsageAlertPolicy.swift",
+            ],
+            resources: [
+                .process("Localizable.xcstrings"),
             ]
         ),
         .testTarget(

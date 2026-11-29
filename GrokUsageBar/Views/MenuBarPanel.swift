@@ -8,6 +8,7 @@ import SwiftUI
 
 struct MenuBarPanel: View {
     @EnvironmentObject private var store: UsageStore
+    @EnvironmentObject private var languageSettings: LanguageSettings
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -19,6 +20,7 @@ struct MenuBarPanel: View {
         }
         .padding(14)
         .frame(width: 300)
+        .environment(\.locale, languageSettings.locale)
     }
 
     private var header: some View {
@@ -49,10 +51,10 @@ struct MenuBarPanel: View {
                     .background(Color.purple.opacity(0.15))
                     .foregroundStyle(.purple)
                     .clipShape(Capsule())
-                    .help(plan.rawTier.map { "JWT tier \($0)" } ?? plan.displayName)
+                    .help(plan.rawTier.map { L("JWT tier \($0)") } ?? plan.displayName)
             }
             if store.isMockData {
-                Text("MOCK")
+                Text("mock.badge")
                     .font(.caption2.weight(.semibold))
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
@@ -89,9 +91,9 @@ struct MenuBarPanel: View {
             }
 
         case .loaded(let usage):
-            usageBlock(usage, staleNote: nil)
+            usageBlock(usage, staleNote: nil, isRefreshing: false)
         case .stale(let usage, let reason):
-            usageBlock(usage, staleNote: reason ?? "Refreshing…")
+            usageBlock(usage, staleNote: reason, isRefreshing: reason == nil)
         }
     }
 
@@ -156,12 +158,17 @@ struct MenuBarPanel: View {
         }
     }
 
-    private func usageBlock(_ usage: BillingUsage, staleNote: String?) -> some View {
+    private func usageBlock(_ usage: BillingUsage, staleNote: String?, isRefreshing: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let staleNote {
-                Label(staleNote == "Refreshing…" ? staleNote : "Showing last value. \(staleNote)", systemImage: "clock.arrow.circlepath")
+            if isRefreshing {
+                Label("Refreshing…", systemImage: "clock.arrow.circlepath")
                     .font(.caption)
-                    .foregroundStyle(staleNote == "Refreshing…" ? Color.secondary : Color.orange)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if let staleNote {
+                Label("Showing last value. \(staleNote)", systemImage: "clock.arrow.circlepath")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
             }
             // Primary: weekly (or period) limit — same number as CLI /usage.
@@ -173,7 +180,7 @@ struct MenuBarPanel: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(usage.periodKind.titleLabel)
                         .font(.subheadline.weight(.medium))
-                    Text("of \(usage.periodKind.shortLabel)")
+                    Text(usage.periodKind.ofLabel)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -188,7 +195,7 @@ struct MenuBarPanel: View {
             }
 
             if let plan = usage.subscription {
-                row("Plan", plan.displayName)
+                row(L("Plan"), plan.displayName)
             }
 
             ProgressView(value: min(max(usage.creditUsagePercent, 0), 100), total: 100)
@@ -197,17 +204,17 @@ struct MenuBarPanel: View {
             // Personal 7-day window from xAI (not Mon–Sun). Show range + countdown.
             if usage.periodRangeDisplay != nil || usage.nextResetDisplay != nil {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(usage.periodKind == .weekly ? "Your week" : "Period")
+                    Text(usage.periodKind == .weekly ? "Your week" : "Billing period")
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(.secondary)
                     if let range = usage.periodRangeDisplay {
-                        row("Window", range)
+                        row(L("Window"), range)
                     }
                     if let rel = usage.resetInDisplay {
-                        row("Resets", rel)
+                        row(L("Time left"), rel)
                     }
                     if let abs = usage.nextResetDisplay {
-                        row("At", abs)
+                        row(L("At"), abs)
                     }
                     if usage.periodKind == .weekly {
                         Text("Rolling 7 days from your account — not the calendar week.")
@@ -263,13 +270,13 @@ struct MenuBarPanel: View {
                     Text("Monthly credits")
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(.secondary)
-                    row("Used", formatUnits(used) + " / " + formatUnits(limit)
+                    row(L("Used"), formatUnits(used) + " / " + formatUnits(limit)
                         + "  (\(BillingUsage.formatPercent(monthPct)))")
                 }
             }
 
             if let amount = usage.topUpBalanceDisplay {
-                row("Top-up balance", amount)
+                row(L("Top-up balance"), amount)
             }
 
             if let extra = usage.extraUsageDisplay {
@@ -283,7 +290,7 @@ struct MenuBarPanel: View {
                 )
             }
 
-            Text("Updated \(usage.fetchedAt, style: .relative) ago")
+            Text("Updated \(usage.fetchedAt, format: .relative(presentation: .named))")
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
         }
@@ -291,10 +298,7 @@ struct MenuBarPanel: View {
 
     /// Billing vals look like credit units (e.g. 15000 monthly); show without currency noise.
     private func formatUnits(_ value: Double) -> String {
-        if value >= 100 || value.rounded() == value {
-            return String(format: "%.0f", value)
-        }
-        return String(format: "%.1f", value)
+        BillingUsage.formatCreditAmount(value)
     }
 
     private func row(_ title: String, _ value: String) -> some View {

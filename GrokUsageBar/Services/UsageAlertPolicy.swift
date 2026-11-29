@@ -38,12 +38,12 @@ enum UsageAlertPolicy {
 
         let crossed = enabledThresholds.filter { percent >= Double($0) }.sorted()
         if let highest = crossed.last, !firedThresholds.contains(highest) {
-            let title = highest >= 100 ? "Grok usage exhausted" : "Grok usage high"
+            let title = highest >= 100 ? L("Grok usage exhausted") : L("Grok usage high")
             alerts.append(
                 UsageAlert(
                     identifier: "grok-usage-\(highest)-\(periodKey)",
                     title: title,
-                    body: "You've used \(BillingUsage.formatPercent(percent)) of your \(periodLabel)."
+                    body: L("You've used \(BillingUsage.formatPercent(percent)) of your \(periodLabel).")
                 )
             )
         }
@@ -58,7 +58,7 @@ enum UsageAlertPolicy {
             alerts.append(
                 UsageAlert(
                     identifier: "grok-usage-pace-\(periodKey)",
-                    title: "Grok usage pace",
+                    title: L("Grok usage pace"),
                     body: pace.notificationBody()
                 )
             )

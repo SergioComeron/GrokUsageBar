@@ -9,6 +9,17 @@ final class UsageLogicTests: XCTestCase {
         return calendar
     }
 
+    override func setUp() {
+        super.setUp()
+        AppLanguage.overrideLocale = Locale(identifier: "en_US")
+    }
+
+    override func tearDown() {
+        AppLanguage.overrideLocale = nil
+        AppLanguage.preferredLanguagesProvider = { Locale.preferredLanguages }
+        super.tearDown()
+    }
+
     func testUserAgentUsesBundleVersion() {
         XCTAssertEqual(GrokHTTP.userAgent(marketingVersion: "0.2.4"), "GrokUsageBar/0.2.4")
         XCTAssertEqual(GrokHTTP.userAgent(marketingVersion: " 1.0 "), "GrokUsageBar/1.0")
@@ -474,6 +485,53 @@ final class UsageLogicTests: XCTestCase {
         let stale = UsageLoadState.stale(makeUsage(percent: 12), "Rate limited. Retrying in 5 min.")
         XCTAssertEqual(stale.menuBarLabelText, "12% wk")
         XCTAssertEqual(stale.menuBarUsageLevel, .ok)
+    }
+
+    func testSystemLanguageUsesSpanishOrEnglishAndFallsBackToEnglish() {
+        XCTAssertEqual(AppLanguage.languageCode(from: AppLanguage.spanish.locale.identifier), "es")
+        XCTAssertEqual(AppLanguage.languageCode(from: AppLanguage.english.locale.identifier), "en")
+
+        XCTAssertEqual(
+            AppLanguage.languageCode(from: AppLanguage.resolvedSystemLocale(preferredLanguages: ["es-ES"]).identifier),
+            "es"
+        )
+        XCTAssertEqual(
+            AppLanguage.languageCode(from: AppLanguage.resolvedSystemLocale(preferredLanguages: ["es_MX"]).identifier),
+            "es"
+        )
+        XCTAssertEqual(
+            AppLanguage.languageCode(from: AppLanguage.resolvedSystemLocale(preferredLanguages: ["en-GB"]).identifier),
+            "en"
+        )
+        XCTAssertEqual(
+            AppLanguage.languageCode(from: AppLanguage.resolvedSystemLocale(preferredLanguages: ["de-DE", "fr-FR"]).identifier),
+            "en"
+        )
+    }
+
+    func testSpanishCopyAndNumberFormatsFollowTheChosenLocale() {
+        AppLanguage.overrideLocale = Locale(identifier: "es")
+
+        XCTAssertEqual(UsagePeriodKind.weekly.titleLabel, "Límite semanal")
+        XCTAssertEqual(UsagePeriodKind.weekly.ofLabel, "de la semana")
+        XCTAssertEqual(UsageLoadState.needsLogin.menuBarLabelText, "Entrar")
+        XCTAssertEqual(UsageLoadState.loaded(makeUsage(percent: 82)).menuBarLabelText, "82% sem")
+        XCTAssertEqual(BillingUsage.formatPercent(0.7), "0,7%")
+        XCTAssertEqual(BillingUsage.sharedPoolCaption, "Este porcentaje es el cupo semanal compartido de Grok y Cursor.")
+
+        let start = Date(timeIntervalSince1970: 0) // Thursday
+        let end = Date(timeIntervalSince1970: 7 * 86_400)
+        let now = Date(timeIntervalSince1970: 86_400) // Friday
+        let pace = UsagePace.evaluate(actualPercent: 50, periodStart: start, periodEnd: end, now: now)
+        XCTAssertEqual(pace?.comparisonSentence, "50% usados · 14% previstos")
+        XCTAssertEqual(
+            pace?.projectionSentence(calendar: utc, locale: Locale(identifier: "es")),
+            "A este ritmo llegas al 100 % el sábado."
+        )
+        XCTAssertEqual(
+            RateLimitBackoff.message(until: now.addingTimeInterval(5 * 60), now: now),
+            "Límite de peticiones alcanzado. Se reintenta en 5 min."
+        )
     }
 
     private func jwt(_ payload: [String: Any]) -> String {

@@ -27,7 +27,7 @@ struct UsageHistoryPoint: Equatable, Sendable, Identifiable {
         guard let date = Calendar(identifier: .gregorian).date(from: comps) else {
             return String(format: "%02d", month)
         }
-        return date.formatted(.dateTime.month(.abbreviated))
+        return date.formatted(.dateTime.month(.abbreviated).locale(AppLanguage.currentLocale))
     }
 }
 
@@ -56,17 +56,26 @@ enum UsagePeriodKind: String, Equatable, Sendable {
 
     var shortLabel: String {
         switch self {
-        case .weekly: return "week"
-        case .monthly: return "month"
-        case .unknown: return "period"
+        case .weekly: return L("week")
+        case .monthly: return L("month")
+        case .unknown: return L("period")
         }
     }
 
     var titleLabel: String {
         switch self {
-        case .weekly: return "Weekly limit"
-        case .monthly: return "Monthly limit"
-        case .unknown: return "Usage limit"
+        case .weekly: return L("Weekly limit")
+        case .monthly: return L("Monthly limit")
+        case .unknown: return L("Usage limit")
+        }
+    }
+
+    /// "of week" / "de la semana" — includes the preposition so articles agree.
+    var ofLabel: String {
+        switch self {
+        case .weekly: return L("of week")
+        case .monthly: return L("of month")
+        case .unknown: return L("of period")
         }
     }
 }
@@ -247,7 +256,7 @@ struct BillingUsage: Equatable, Sendable {
 
     /// e.g. "46% week" for the menu bar.
     var menuBarDisplay: String {
-        "\(percentDisplay) \(periodKind == .weekly ? "wk" : periodKind.shortLabel)"
+        "\(percentDisplay) \(periodKind == .weekly ? L("wk") : periodKind.shortLabel)"
     }
 
     var usageLevel: UsageLevel {
@@ -267,7 +276,7 @@ struct BillingUsage: Equatable, Sendable {
     var nextResetDisplay: String? {
         guard let end = billingPeriodEnd else { return nil }
         return end.formatted(
-            .dateTime.day().month(.wide).hour().minute()
+            .dateTime.day().month(.wide).hour().minute().locale(AppLanguage.currentLocale)
         )
     }
 
@@ -275,25 +284,25 @@ struct BillingUsage: Equatable, Sendable {
     var resetInDisplay: String? {
         guard let end = billingPeriodEnd else { return nil }
         let seconds = end.timeIntervalSinceNow
-        if seconds <= 0 { return "any moment" }
+        if seconds <= 0 { return L("any moment") }
         let hours = seconds / 3600
         if hours < 1 {
             let mins = max(1, Int((seconds / 60).rounded()))
-            return "in \(mins) min"
+            return L("in \(mins) min")
         }
         if hours < 48 {
             let h = Int(hours.rounded())
-            return h == 1 ? "in 1 hour" : "in \(h) hours"
+            return h == 1 ? L("in 1 hour") : L("in \(h) hours")
         }
         let days = Int((seconds / 86_400).rounded())
-        return days == 1 ? "in 1 day" : "in \(days) days"
+        return days == 1 ? L("in 1 day") : L("in \(days) days")
     }
 
     /// Full window in local time, e.g. “30 Jul – 6 Aug”.
     var periodRangeDisplay: String? {
         guard let start = billingPeriodStart, let end = billingPeriodEnd else { return nil }
-        let s = start.formatted(.dateTime.day().month(.abbreviated))
-        let e = end.formatted(.dateTime.day().month(.abbreviated))
+        let s = start.formatted(.dateTime.day().month(.abbreviated).locale(AppLanguage.currentLocale))
+        let e = end.formatted(.dateTime.day().month(.abbreviated).locale(AppLanguage.currentLocale))
         return "\(s) – \(e)"
     }
 
@@ -338,31 +347,48 @@ struct BillingUsage: Equatable, Sendable {
             parts.append(range)
         }
         if let rel = resetInDisplay, let abs = nextResetDisplay {
-            parts.append("resets \(rel) (\(abs))")
+            parts.append(L("resets \(rel) (\(abs))"))
         } else if let abs = nextResetDisplay {
-            parts.append("resets \(abs)")
+            parts.append(L("resets on \(abs)"))
         } else if let rel = resetInDisplay {
-            parts.append("resets \(rel)")
+            parts.append(L("due \(rel)"))
         }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    static func formatPercent(_ value: Double) -> String {
+    static func formatPercent(_ value: Double, locale: Locale = AppLanguage.currentLocale) -> String {
         let clamped = min(max(value, 0), 1000)
         let shown = min(clamped, 100)
+        let formatter = NumberFormatter()
+        formatter.locale = locale
+        formatter.numberStyle = .decimal
+        formatter.usesGroupingSeparator = false
         if shown >= 10 || shown == 0 {
-            return String(format: "%.0f%%", shown)
+            formatter.minimumFractionDigits = 0
+            formatter.maximumFractionDigits = 0
+        } else {
+            formatter.minimumFractionDigits = 1
+            formatter.maximumFractionDigits = 1
         }
-        return String(format: "%.1f%%", shown)
+        let number = formatter.string(from: NSNumber(value: shown)) ?? "0"
+        return "\(number)%"
     }
 
     /// Credit or dollar amounts from billing `val` fields (no currency symbol;
     /// the unit is not consistently documented).
-    static func formatCreditAmount(_ value: Double) -> String {
+    static func formatCreditAmount(_ value: Double, locale: Locale = AppLanguage.currentLocale) -> String {
+        let formatter = NumberFormatter()
+        formatter.locale = locale
+        formatter.numberStyle = .decimal
+        formatter.usesGroupingSeparator = true
         if value >= 100 || value.rounded() == value {
-            return String(format: "%.0f", value)
+            formatter.minimumFractionDigits = 0
+            formatter.maximumFractionDigits = 0
+        } else {
+            formatter.minimumFractionDigits = 2
+            formatter.maximumFractionDigits = 2
         }
-        return String(format: "%.2f", value)
+        return formatter.string(from: NSNumber(value: value)) ?? "\(value)"
     }
 
     /// Weekly (or unified) figures are one shared pool across Grok and Cursor.
@@ -370,7 +396,9 @@ struct BillingUsage: Equatable, Sendable {
         periodKind == .weekly || isUnifiedBillingUser == true
     }
 
-    static let sharedPoolCaption = "This percentage is the shared weekly pool for Grok and Cursor."
+    static var sharedPoolCaption: String {
+        L("This percentage is the shared weekly pool for Grok and Cursor.")
+    }
 
     var showsTopUpBalance: Bool {
         (prepaidBalance ?? 0) > 0
@@ -386,7 +414,9 @@ struct BillingUsage: Equatable, Sendable {
         (onDemandCap ?? 0) > 0 || (onDemandUsed ?? 0) > 0
     }
 
-    static let extraUsageLabel = "Extra usage / top-ups"
+    static var extraUsageLabel: String {
+        L("Extra usage / top-ups")
+    }
 
     var extraUsageDisplay: String? {
         guard showsExtraUsage else { return nil }
@@ -420,7 +450,7 @@ enum UsageLoadState: Equatable {
         case .loading:
             return "…"
         case .needsLogin:
-            return "Sign in"
+            return L("Sign in")
         case .failed:
             return "!"
         case .idle:

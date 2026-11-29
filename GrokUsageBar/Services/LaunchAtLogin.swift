@@ -35,12 +35,12 @@ enum LaunchAtLogin {
 
     static var statusDescription: String {
         if !FileManager.default.fileExists(atPath: canonicalAppURL.path) {
-            return "Install to /Applications first (./install.sh). Login always starts that copy."
+            return L("Install to /Applications first (./install.sh). Login always starts that copy.")
         }
         if isEnabled {
-            return "Starts /Applications/GrokUsageBar.app when you log in — not a Debug/Xcode build."
+            return L("Starts /Applications/GrokUsageBar.app when you log in — not a Debug/Xcode build.")
         }
-        return "Not registered. When enabled, login starts /Applications/GrokUsageBar.app."
+        return L("Not registered. When enabled, login starts /Applications/GrokUsageBar.app.")
     }
 
     /// Enable or disable. Always targets the Applications copy.
@@ -103,7 +103,7 @@ enum LaunchAtLogin {
         }
 
         guard FileManager.default.fileExists(atPath: canonicalAppURL.path) else {
-            return "GrokUsageBar is not in /Applications. Run ./install.sh, then try again."
+            return L("GrokUsageBar is not in /Applications. Run ./install.sh, then try again.")
         }
 
         if let error = installAgent() {
@@ -127,7 +127,7 @@ enum LaunchAtLogin {
             let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
             try data.write(to: agentPlistURL, options: .atomic)
         } catch {
-            return "Could not write login agent: \(error.localizedDescription)"
+            return L("Could not write login agent: \(error.localizedDescription)")
         }
         _ = launchctl(["bootout", guiDomain, agentLabel])
         let boot = launchctl(["bootstrap", guiDomain, agentPlistURL.path])
@@ -135,7 +135,7 @@ enum LaunchAtLogin {
             let err = boot.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
             // Already loaded after a partial write — try kickstart via bootout/bootstrap once more.
             if !err.contains("already exists") && !err.isEmpty {
-                return "Could not load login agent: \(err)"
+                return L("Could not load login agent: \(err)")
             }
         }
         return nil
@@ -147,7 +147,7 @@ enum LaunchAtLogin {
             do {
                 try FileManager.default.removeItem(at: agentPlistURL)
             } catch {
-                return "Could not remove login agent: \(error.localizedDescription)"
+                return L("Could not remove login agent: \(error.localizedDescription)")
             }
         }
         return nil

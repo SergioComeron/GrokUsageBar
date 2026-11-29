@@ -7,6 +7,7 @@ import SwiftUI
 
 struct MenuBarLabel: View {
     @EnvironmentObject private var store: UsageStore
+    @EnvironmentObject private var languageSettings: LanguageSettings
 
     var body: some View {
         // MenuBarExtra prefers a compact HStack of image + text.
@@ -25,11 +26,12 @@ struct MenuBarLabel: View {
                 Circle()
                     .fill(Color.orange)
                     .frame(width: 5, height: 5)
-                    .accessibilityLabel("Stale")
+                    .accessibilityLabel(L("Stale data"))
             }
         }
         .opacity(store.isStale ? 0.55 : 1)
         .help(helpText)
+        .environment(\.locale, languageSettings.locale)
     }
 
     private var labelText: String {
@@ -52,23 +54,23 @@ struct MenuBarLabel: View {
         case .loaded(let usage):
             return detail(for: usage, stale: nil)
         case .stale(let usage, let reason):
-            return detail(for: usage, stale: reason ?? "Refreshing")
+            return detail(for: usage, stale: reason ?? L("Refreshing…"))
         case .loading:
-            return "Refreshing Grok usage…"
+            return L("Refreshing Grok usage…")
         case .needsLogin:
-            return "Sign in with Grok"
+            return L("Sign in with Grok")
         case .failed(let message):
             return message
         case .idle:
-            return "Grok usage"
+            return L("Grok usage")
         }
     }
 
     private func detail(for usage: BillingUsage, stale: String?) -> String {
-        let mock = store.isMockData ? " (mock)" : ""
+        let mock = store.isMockData ? L(" [mock]") : ""
         var parts: [String] = []
         if let stale {
-            parts.append("Stale — \(stale)")
+            parts.append(L("Out of date — \(stale)"))
         }
         if let plan = usage.subscription {
             parts.append(plan.displayName)

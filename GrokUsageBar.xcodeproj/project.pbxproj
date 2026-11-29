@@ -25,6 +25,9 @@
 		A10000000000000000000011 /* RefreshCoalescer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000011 /* RefreshCoalescer.swift */; };
 		A10000000000000000000012 /* UsageAlertPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000012 /* UsageAlertPolicy.swift */; };
 		A10000000000000000000013 /* UsagePace.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000013 /* UsagePace.swift */; };
+		A10000000000000000000014 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000014 /* Localizable.xcstrings */; };
+		A10000000000000000000015 /* AppLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000015 /* AppLanguage.swift */; };
+		A10000000000000000000016 /* LanguageSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000016 /* LanguageSettings.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -47,6 +50,9 @@
 		B10000000000000000000011 /* RefreshCoalescer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefreshCoalescer.swift; sourceTree = "<group>"; };
 		B10000000000000000000012 /* UsageAlertPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageAlertPolicy.swift; sourceTree = "<group>"; };
 		B10000000000000000000013 /* UsagePace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsagePace.swift; sourceTree = "<group>"; };
+		B10000000000000000000014 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		B10000000000000000000015 /* AppLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLanguage.swift; sourceTree = "<group>"; };
+		B10000000000000000000016 /* LanguageSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageSettings.swift; sourceTree = "<group>"; };
 		C10000000000000000000001 /* GrokUsageBar.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GrokUsageBar.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -73,9 +79,12 @@
 			isa = PBXGroup;
 			children = (
 				B10000000000000000000001 /* GrokUsageBarApp.swift */,
+				B10000000000000000000015 /* AppLanguage.swift */,
+				B10000000000000000000016 /* LanguageSettings.swift */,
 				E10000000000000000000004 /* Models */,
 				E10000000000000000000005 /* Services */,
 				E10000000000000000000006 /* Views */,
+				B10000000000000000000014 /* Localizable.xcstrings */,
 				B10000000000000000000009 /* Assets.xcassets */,
 				B1000000000000000000000A /* GrokUsageBar.entitlements */,
 			);
@@ -168,6 +177,7 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
+				es,
 				Base,
 			);
 			mainGroup = E10000000000000000000001;
@@ -186,6 +196,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000000000000000000009 /* Assets.xcassets in Resources */,
+				A10000000000000000000014 /* Localizable.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -213,6 +224,8 @@
 				A10000000000000000000011 /* RefreshCoalescer.swift in Sources */,
 				A10000000000000000000012 /* UsageAlertPolicy.swift in Sources */,
 				A10000000000000000000013 /* UsagePace.swift in Sources */,
+				A10000000000000000000015 /* AppLanguage.swift in Sources */,
+				A10000000000000000000016 /* LanguageSettings.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -259,7 +272,7 @@
 				CODE_SIGN_ENTITLEMENTS = GrokUsageBar/GrokUsageBar.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				DEVELOPMENT_TEAM = 6PUHQ5CYQS;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -272,7 +285,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.2.8;
+				MARKETING_VERSION = 0.2.9;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sergiocomeron.GrokUsageBar;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -287,7 +300,7 @@
 				CODE_SIGN_ENTITLEMENTS = GrokUsageBar/GrokUsageBar.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				DEVELOPMENT_TEAM = 6PUHQ5CYQS;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -300,7 +313,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.2.8;
+				MARKETING_VERSION = 0.2.9;
 				PRODUCT_BUNDLE_IDENTIFIER = com.sergiocomeron.GrokUsageBar;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

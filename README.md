@@ -21,7 +21,7 @@ You do **not** need Grok Build installed or running. Sign in from the menu bar.
 3. Open it (releases are Developer ID + notarized).
 4. If there is no session, click **Sign in with Grok** and finish in the browser.
 
-In the panel → **Settings…** you can turn on **Open at login**, alerts at 80% / 100%, and **Sign out**.
+In the panel → **Settings…** you can turn on **Open at login**, alerts at 80% / 100%, and **Sign out**. The interface is in Spanish or English: it follows the system language by default, and you can pin one in Settings.
 
 `grok login` still works if you already use Grok Build; both apps share the same local session.
 
