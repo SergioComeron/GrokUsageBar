@@ -120,6 +120,16 @@ if [[ ! -f "${ZIP}" ]]; then
   exit 1
 fi
 
+PREV_TAG="$(git -C "${ROOT}" describe --tags --abbrev=0 2>/dev/null || true)"
+if [[ -n "${PREV_TAG}" ]]; then
+  CHANGES="$(git -C "${ROOT}" log --no-merges --pretty=format:'- %s' "${PREV_TAG}..HEAD")"
+else
+  CHANGES="$(git -C "${ROOT}" log --no-merges -n 10 --pretty=format:'- %s')"
+fi
+if [[ -z "${CHANGES}" ]]; then
+  CHANGES="- Release ${VERSION}"
+fi
+
 NOTES="${DIST}/release-notes-${VERSION}.md"
 cat > "${NOTES}" <<EOF
 ## GrokUsageBar ${VERSION}
@@ -127,18 +137,7 @@ cat > "${NOTES}" <<EOF
 Menubar usage for Grok Build — same weekly limit as \`/usage\`.
 
 ### What's new
-- Shows **top-up balance** and **Extra usage / top-ups** (xAI Additional Usage) when the billing document has them
-- The weekly percentage is labelled as the **shared pool for Grok and Cursor**
-- The menu bar turns orange from 50% and red from 80%, and says **Sign in** if the session is missing or expired
-- HTTP 429 responses pause refreshes (default 5 minutes, honours Retry-After, capped at 15 minutes)
-- The plan badge still shows **Ultra** for The X Subscription Ultra
-
-### Highlights
-- **Weekly limit** from \`GET /v1/billing?format=credits\` (\`creditUsagePercent\`)
-- Rolling **7-day window** with range + “resets in N days”
-- **Plan** badge (Ultra when \`grok.com/rest/subscriptions\` says The X Subscription Ultra; otherwise JWT/settings)
-- Product breakdown (Build, Chat, Imagine, …)
-- Top-up balance and extra usage when present
+${CHANGES}
 
 ### Install
 1. Download \`$(basename "${ZIP}")\`
