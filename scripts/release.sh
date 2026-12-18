@@ -6,9 +6,17 @@
 #   ./scripts/release.sh --dry-run       # notarized zip only, no tag/push/gh
 #   ./scripts/release.sh --skip-build    # reuse existing Release .app, then notarize
 #   ./scripts/release.sh --skip-notarize # emergency: zip without Apple notary
+#   ./scripts/release.sh --skip-homebrew # publish, but do not update the Homebrew cask
 #
 # Requires: Developer ID in Keychain, notarytool profile GrokUsageBar-notary,
 # xcodebuild, gh (except dry-run), clean git tree (except dry-run).
+#
+# After the GitHub release is published, the cask Casks/grokusagebar.rb in the
+# local clone of the Homebrew tap (HOMEBREW_TAP_DIR, default
+# ~/Developer/homebrew-tap) is updated to the new version and SHA256, committed
+# and pushed to origin main. Problems updating the tap are warnings only: the
+# release is already published. Skipped with --dry-run, --skip-notarize or
+# --skip-homebrew.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -19,14 +27,16 @@ TEAM_ID="${DEVELOPMENT_TEAM:-6PUHQ5CYQS}"
 DRY_RUN=0
 SKIP_BUILD=0
 SKIP_NOTARIZE=0
+SKIP_HOMEBREW=0
 
 for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY_RUN=1 ;;
     --skip-build) SKIP_BUILD=1 ;;
     --skip-notarize) SKIP_NOTARIZE=1 ;;
+    --skip-homebrew) SKIP_HOMEBREW=1 ;;
     -h|--help)
-      sed -n '2,14p' "$0"
+      sed -n '2,22p' "$0"
       exit 0
       ;;
     *)
@@ -171,3 +181,88 @@ gh release create "${TAG}" \
 
 echo ""
 echo "Published: https://github.com/SergioComeron/GrokUsageBar/releases/tag/${TAG}"
+
+# --- Homebrew tap (cask) -----------------------------------------------------
+# Non-fatal on purpose: the GitHub release is already published at this point.
+update_homebrew_cask() {
+  local tap_dir="${HOMEBREW_TAP_DIR:-${HOME}/Developer/homebrew-tap}"
+  local cask="${tap_dir}/Casks/grokusagebar.rb"
+  local sha branch
+
+  if [[ "${SKIP_NOTARIZE}" -eq 1 ]]; then
+    echo "→ Homebrew: skipped (--skip-notarize; the cask points to the notarized zip)"
+    return 0
+  fi
+  if [[ "${SKIP_HOMEBREW}" -eq 1 ]]; then
+    echo "→ Homebrew: skipped (--skip-homebrew)"
+    return 0
+  fi
+  if [[ ! -d "${tap_dir}/.git" || ! -f "${cask}" ]]; then
+    echo "warning: Homebrew tap clone not found at ${tap_dir} (or missing Casks/grokusagebar.rb)." >&2
+    echo "warning: cask NOT updated. Clone SergioComeron/homebrew-tap there or set HOMEBREW_TAP_DIR, then update version/sha256 by hand." >&2
+    return 0
+  fi
+
+  sha="$(shasum -a 256 "${ZIP}" | awk '{print $1}')"
+  if [[ ! "${sha}" =~ ^[0-9a-f]{64}$ ]]; then
+    echo "warning: could not compute SHA256 of ${ZIP}; cask NOT updated." >&2
+    return 0
+  fi
+  echo "→ Homebrew: updating cask in ${tap_dir} to ${VERSION} (${sha})"
+
+  if [[ -n "$(git -C "${tap_dir}" status --porcelain)" ]]; then
+    echo "warning: ${tap_dir} has uncommitted changes; cask NOT updated." >&2
+    return 0
+  fi
+  branch="$(git -C "${tap_dir}" rev-parse --abbrev-ref HEAD)"
+  if [[ "${branch}" != "main" ]]; then
+    echo "warning: ${tap_dir} is on branch '${branch}', not main; cask NOT updated." >&2
+    return 0
+  fi
+  if git -C "${tap_dir}" remote get-url origin >/dev/null 2>&1; then
+    if ! git -C "${tap_dir}" pull --ff-only --quiet origin main; then
+      echo "warning: git pull --ff-only failed in ${tap_dir}; cask NOT updated." >&2
+      return 0
+    fi
+  else
+    echo "warning: ${tap_dir} has no 'origin' remote; updating locally without pull/push." >&2
+  fi
+
+  # Only touch the top-level version and sha256 stanzas.
+  if ! VERSION="${VERSION}" SHA="${sha}" perl -0pi -e '
+      s/^(\s*version\s+")[^"]*(")/$1$ENV{VERSION}$2/m;
+      s/^(\s*sha256\s+")[0-9a-fA-F]{64}(")/$1$ENV{SHA}$2/m;
+    ' "${cask}"; then
+    echo "warning: could not edit ${cask}; check it by hand." >&2
+    return 0
+  fi
+  if ! grep -q "^  version \"${VERSION}\"$" "${cask}" || ! grep -q "^  sha256 \"${sha}\"$" "${cask}"; then
+    echo "warning: ${cask} does not show version ${VERSION} / sha256 ${sha} after editing; restoring, update it by hand." >&2
+    git -C "${tap_dir}" checkout -- Casks/grokusagebar.rb
+    return 0
+  fi
+  if command -v ruby >/dev/null 2>&1 && ! ruby -c "${cask}" >/dev/null; then
+    echo "warning: ruby -c failed on ${cask}; restoring." >&2
+    git -C "${tap_dir}" checkout -- Casks/grokusagebar.rb
+    return 0
+  fi
+
+  if [[ -z "$(git -C "${tap_dir}" status --porcelain -- Casks/grokusagebar.rb)" ]]; then
+    echo "→ Homebrew: cask already at ${VERSION} with this SHA256; nothing to commit."
+    return 0
+  fi
+  if ! git -C "${tap_dir}" commit -q -m "grokusagebar ${VERSION}" -- Casks/grokusagebar.rb; then
+    echo "warning: commit failed in ${tap_dir}; cask updated locally but not committed." >&2
+    return 0
+  fi
+  if git -C "${tap_dir}" remote get-url origin >/dev/null 2>&1; then
+    if git -C "${tap_dir}" push -q origin main; then
+      echo "→ Homebrew: pushed cask grokusagebar ${VERSION} to origin main."
+    else
+      echo "warning: git push failed in ${tap_dir}; commit is local, push it by hand." >&2
+    fi
+  fi
+  return 0
+}
+
+update_homebrew_cask
