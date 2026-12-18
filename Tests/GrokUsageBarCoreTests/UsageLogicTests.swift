@@ -404,14 +404,15 @@ final class UsageLogicTests: XCTestCase {
         XCTAssertFalse(usage.showsExtraUsage)
         XCTAssertNil(usage.extraUsageDisplay)
 
-        usage.prepaidBalance = 25.5
-        usage.onDemandUsed = 3.25
-        usage.onDemandCap = 20
+        // prepaidBalance / onDemand* arrive in US cents.
+        usage.prepaidBalance = 2550
+        usage.onDemandUsed = 325
+        usage.onDemandCap = 2000
         XCTAssertTrue(usage.showsTopUpBalance)
-        XCTAssertEqual(usage.topUpBalanceDisplay, "25.50")
+        XCTAssertEqual(usage.topUpBalanceDisplay, "$25.50")
         XCTAssertTrue(usage.showsExtraUsage)
         XCTAssertEqual(BillingUsage.extraUsageLabel, "Extra usage / top-ups")
-        XCTAssertEqual(usage.extraUsageDisplay, "3.25 / 20")
+        XCTAssertEqual(usage.extraUsageDisplay, "$3.25 / $20.00")
         XCTAssertEqual(BillingUsage.formatCreditAmount(40), "40")
         XCTAssertEqual(BillingUsage.formatCreditAmount(12.5), "12.50")
     }
@@ -435,8 +436,65 @@ final class UsageLogicTests: XCTestCase {
         XCTAssertEqual(usage.prepaidBalance, 40.5)
         XCTAssertEqual(usage.onDemandCap, 100)
         XCTAssertEqual(usage.onDemandUsed, 12)
-        XCTAssertEqual(usage.topUpBalanceDisplay, "40.50")
-        XCTAssertEqual(usage.extraUsageDisplay, "12 / 100")
+        // Cents: 40.5 → $0.40 (half-even rounding), 12 → $0.12, 100 → $1.00.
+        XCTAssertEqual(usage.topUpBalanceDisplay, "$0.40")
+        XCTAssertEqual(usage.extraUsageDisplay, "$0.12 / $1.00")
+    }
+
+    func testPrepaidBalanceCentsFormatAsUSDInSpanishAndEnglish() throws {
+        let payload = Data(#"{"config":{"creditUsagePercent":18,"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"2026-11-26T13:25:00Z","end":"2026-12-03T13:25:00Z"},"isUnifiedBillingUser":true,"prepaidBalance":{"val":1248},"onDemandCap":{"val":0},"onDemandUsed":{"val":0}}}"#.utf8)
+        let usage = try LiveBillingService.decode(credits: payload, monthly: nil)
+        XCTAssertEqual(usage.prepaidBalance, 1248)
+        XCTAssertTrue(usage.showsTopUpBalance)
+
+        AppLanguage.overrideLocale = Locale(identifier: "es_ES")
+        // "12,48" + no-break space (U+00A0) + "$", not "US$".
+        XCTAssertEqual(usage.topUpBalanceDisplay, "12,48\u{00A0}$")
+        XCTAssertEqual(BillingUsage.formatCentsAsUSD(1248, locale: Locale(identifier: "es")), "12,48\u{00A0}$")
+
+        AppLanguage.overrideLocale = Locale(identifier: "en_US")
+        XCTAssertEqual(usage.topUpBalanceDisplay, "$12.48")
+        XCTAssertEqual(BillingUsage.formatCentsAsUSD(1248, locale: Locale(identifier: "en")), "$12.48")
+    }
+
+    func testExtraUsageCentsFormatAsUSDInSpanishAndEnglish() throws {
+        let payload = Data(#"{"config":{"creditUsagePercent":18,"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"2026-11-26T13:25:00Z","end":"2026-12-03T13:25:00Z"},"prepaidBalance":{"val":0},"onDemandUsed":{"val":1200},"onDemandCap":{"val":10000}}}"#.utf8)
+        let usage = try LiveBillingService.decode(credits: payload, monthly: nil)
+        XCTAssertEqual(usage.onDemandUsed, 1200)
+        XCTAssertEqual(usage.onDemandCap, 10000)
+        XCTAssertTrue(usage.showsExtraUsage)
+
+        AppLanguage.overrideLocale = Locale(identifier: "es_ES")
+        XCTAssertEqual(usage.extraUsageDisplay, "12,00\u{00A0}$ / 100,00\u{00A0}$")
+
+        AppLanguage.overrideLocale = Locale(identifier: "en_US")
+        XCTAssertEqual(usage.extraUsageDisplay, "$12.00 / $100.00")
+
+        // Used without a cap shows only the used amount, still in USD.
+        var noCap = usage
+        noCap.onDemandCap = 0
+        XCTAssertEqual(noCap.extraUsageDisplay, "$12.00")
+        AppLanguage.overrideLocale = Locale(identifier: "es_ES")
+        XCTAssertEqual(noCap.extraUsageDisplay, "12,00\u{00A0}$")
+    }
+
+    func testZeroCentsStillHideTopUpAndExtraUsageInBothLanguages() throws {
+        let payload = Data(#"{"config":{"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"2026-11-19T08:22:49Z","end":"2026-11-26T08:22:49Z"},"onDemandCap":{"val":0},"onDemandUsed":{"val":0},"prepaidBalance":{"val":0}}}"#.utf8)
+        let usage = try LiveBillingService.decode(credits: payload, monthly: nil)
+        for id in ["es_ES", "en_US"] {
+            AppLanguage.overrideLocale = Locale(identifier: id)
+            XCTAssertFalse(usage.showsTopUpBalance, id)
+            XCTAssertNil(usage.topUpBalanceDisplay, id)
+            XCTAssertFalse(usage.showsExtraUsage, id)
+            XCTAssertNil(usage.extraUsageDisplay, id)
+        }
+    }
+
+    func testMonthlyCreditUnitsKeepCreditFormattingWithoutCurrency() {
+        // Monthly pool values are credit units (e.g. 15000), not USD cents.
+        XCTAssertEqual(BillingUsage.formatCreditAmount(15_000, locale: Locale(identifier: "en_US")), "15,000")
+        XCTAssertEqual(BillingUsage.formatCreditAmount(15_000, locale: Locale(identifier: "es_ES")), "15.000")
+        XCTAssertEqual(BillingUsage.formatCreditAmount(12.5, locale: Locale(identifier: "es_ES")), "12,50")
     }
 
     func testRateLimitBackoffParsesRetryAfterAndCapsDelay() {

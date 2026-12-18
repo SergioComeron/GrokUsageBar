@@ -374,8 +374,8 @@ struct BillingUsage: Equatable, Sendable {
         return "\(number)%"
     }
 
-    /// Credit or dollar amounts from billing `val` fields (no currency symbol;
-    /// the unit is not consistently documented).
+    /// Credit-unit amounts from billing `val` fields (monthly pool, e.g. 15000
+    /// monthly credits). No currency symbol: these are units, not money.
     static func formatCreditAmount(_ value: Double, locale: Locale = AppLanguage.currentLocale) -> String {
         let formatter = NumberFormatter()
         formatter.locale = locale
@@ -389,6 +389,21 @@ struct BillingUsage: Equatable, Sendable {
             formatter.maximumFractionDigits = 2
         }
         return formatter.string(from: NSNumber(value: value)) ?? "\(value)"
+    }
+
+    /// USD amounts whose billing `val` is in US cents: `prepaidBalance`,
+    /// `onDemandUsed` and `onDemandCap` (e.g. 1248 → 12,48 $ / $12.48).
+    /// The symbol is pinned to "$" because es / es_ES currency style prints "US$".
+    static func formatCentsAsUSD(_ cents: Double, locale: Locale = AppLanguage.currentLocale) -> String {
+        let formatter = NumberFormatter()
+        formatter.locale = locale
+        formatter.numberStyle = .currency
+        formatter.currencyCode = "USD"
+        formatter.currencySymbol = "$"
+        formatter.minimumFractionDigits = 2
+        formatter.maximumFractionDigits = 2
+        let dollars = cents / 100
+        return formatter.string(from: NSNumber(value: dollars)) ?? String(format: "%.2f $", dollars)
     }
 
     /// Weekly (or unified) figures are one shared pool across Grok and Cursor.
@@ -406,7 +421,7 @@ struct BillingUsage: Equatable, Sendable {
 
     var topUpBalanceDisplay: String? {
         guard let value = prepaidBalance, value > 0 else { return nil }
-        return Self.formatCreditAmount(value)
+        return Self.formatCentsAsUSD(value)
     }
 
     /// xAI now calls this Additional Usage, paid from top-ups.
@@ -422,9 +437,9 @@ struct BillingUsage: Equatable, Sendable {
         guard showsExtraUsage else { return nil }
         let used = onDemandUsed ?? 0
         if let cap = onDemandCap, cap > 0 {
-            return "\(Self.formatCreditAmount(used)) / \(Self.formatCreditAmount(cap))"
+            return "\(Self.formatCentsAsUSD(used)) / \(Self.formatCentsAsUSD(cap))"
         }
-        return Self.formatCreditAmount(used)
+        return Self.formatCentsAsUSD(used)
     }
 }
 
